@@ -1,0 +1,44 @@
+# Core ML/DL frameworks
+jax[cuda12]==0.6.0
+jaxlib
+jax-jumpy[jax]
+brax==0.1.1
+chex
+distrax
+dm-control
+dm-env
+dm-tree
+flax
+# brax-jumpy
+# Note: jaxlib should be installed separately per platform
+# See: https://github.com/google/jax#installation
+ml-collections
+optax
+tensorboard
+tensorboard-plugin-wit
+tensorboard-data-server
+
+# Mujoco/Physics
+mujoco-py
+glfw
+PyOpenGL
+
+# Scientific computing
+numpy
+scipy
+matplotlib
+pandas  # added as recommended
+imageio
+imageio-ffmpeg
+Cython
+
+# Utilities
+gdown
+tqdm
+joblib
+cachetools
+filelock
+matplotlib-inline
+click
+wandb==0.19.8
+tensorflow-probability

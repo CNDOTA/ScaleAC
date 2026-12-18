@@ -1,0 +1,15 @@
+# Full ScaleAC configuration used with SimbaV2.
+defaults:
+  - simbaV2
+  - _self_
+
+critic_use_cdq: true
+critic_num_qs: 10
+critic_num_min: 2
+reset_interval_env_steps: 2000
+reset_alpha: 1.0
+reset_scaler_alpha: 0.8
+reset_actor: true
+ras: true
+ras_a: 0.8
+ras_b: 1.2

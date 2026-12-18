@@ -1,0 +1,15 @@
+##################################################################################
+# Mujoco (Gymnasium v5 environments)
+##################################################################################
+
+env_type: 'mujoco'
+env_name: 'Humanoid-v5'
+num_env_steps: 1_000_000
+episodic: true
+
+seed: ${seed}
+num_train_envs: 1
+num_eval_envs: 1
+action_repeat: 1
+rescale_action: true
+max_episode_steps: 1000

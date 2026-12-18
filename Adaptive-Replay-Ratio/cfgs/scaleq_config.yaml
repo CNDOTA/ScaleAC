@@ -1,0 +1,76 @@
+defaults:
+  - _self_
+  - task@_global_: quadruped_walk
+  - override hydra/launcher: submitit_local
+
+# task settings
+frame_stack: 3
+action_repeat: 2
+discount: 0.99
+# train settings
+num_seed_frames: 4000
+# eval
+eval_every_frames: 10000
+num_eval_episodes: 10
+# snapshot
+# Resume support. This flag does double duty: it also tells make_replay_loader
+# to KEEP the episode .npz files instead of unlinking them after loading, which
+# is what lets the buffer be rebuilt on restart. Costs disk (~1.5 GB per run at
+# 500k frames) but a crashed run no longer loses days of compute.
+save_snapshot: true
+snapshot_every_frames: 50000
+# replay buffer
+replay_buffer_size: 1000000
+replay_buffer_num_workers: 4
+nstep: 3
+batch_size: 256
+# misc
+seed: 1
+device: cuda
+save_video: false
+save_train_video: false
+# Tensorboard event files are the bulk of a run directory and nothing reads
+# them -- every analysis goes through eval.csv / train.csv, which MetersGroup
+# writes independently of the SummaryWriter.
+use_tb: false
+# experiment
+experiment: exp
+# agent
+lr: 1e-4
+feature_dim: 50
+#RR
+replay_ratio: 8
+agent:
+  _target_: scaleq.ScaleQAgent
+  obs_shape: ??? # to be specified later
+  action_shape: ??? # to be specified later
+  device: ${device}
+  lr: ${lr}
+  critic_target_tau: 0.01
+  update_every_steps: 1
+  # NOT ${use_tb}. The agent's flag gates whether it *computes* critic_loss,
+  # critic_q*, actor_loss at all; those still go to train.csv through the
+  # logger. Tying it to use_tb would silence the only signal that would show a
+  # diverging critic -- which matters, since the critic loss scale changed 10x
+  # when the missing x num_Q factor was restored.
+  use_tb: true
+  num_expl_steps: 2000
+  hidden_dim: 1024
+  feature_dim: ${feature_dim}
+  stddev_schedule: ${stddev_schedule}
+  stddev_clip: 0.3
+
+hydra:
+  run:
+    dir: ./results/scaleq_rr${replay_ratio}_step${agent.update_every_steps}_reset_redq_ace/${task_name}/${seed}
+  sweep:
+    dir: ./exp/${now:%Y.%m.%d}/${now:%H%M}_${experiment}
+    subdir: ${hydra.job.num}
+  launcher:
+    timeout_min: 4300
+    cpus_per_task: 10
+    gpus_per_node: 1
+    tasks_per_node: 1
+    mem_gb: 160
+    nodes: 1
+    submitit_folder: ./exp/${now:%Y.%m.%d}/${now:%H%M%S}_${experiment}/.slurm
