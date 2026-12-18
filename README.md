@@ -2,6 +2,20 @@
 
 This repository contains the ScaleAC implementations for state-based and visual continuous control, including the SimbaV2 extension. Each implementation retains its original codebase and uses a separate Python environment.
 
+## Method overview
+
+ScaleAC improves the sample efficiency of off-policy actor-critic learning by making repeated updates on limited experience more effective at high replay ratios.
+
+![Overview of ScaleAC for high-replay-ratio training](assets/scaleac_method.png)
+
+ScaleAC combines three complementary components.
+
+- **Periodic soft reset.** Shrink & Perturb interpolates current network parameters with their stored initial values to mitigate neuron dormancy while retaining learned parameters.
+- **In-target random minimization.** The target Q-value is computed using the minimum over a randomly sampled subset of critics to mitigate overestimation.
+- **Data augmentation.** Random amplitude scaling for vector observations and random shifts for pixel observations diversify reused experience and mitigate overfitting.
+
+## Implementations
+
 | Environment | Codebase | ScaleAC entry point |
 | --- | --- | --- |
 | MuJoCo (states) | [REDQ](https://github.com/watchernyu/REDQ) | `REDQ/experiments/train_reset_redq_sac.py` |
