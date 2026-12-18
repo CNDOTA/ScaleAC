@@ -83,7 +83,7 @@ python run_online.py \
 
 Install the matching CUDA-enabled JAX 0.4.25 wheel when using a GPU, as described in the original SimbaV2 documentation. The full ScaleAC configuration activates the ten-critic ensemble, random minimization over two critics, the scaler-only soft reset of actor and critic, and amplitude scaling. The actor aggregates the critic ensemble by its mean when randomized target minimization is enabled. The default SimbaV2 configuration remains available as `agent=simbaV2`.
 
-Use `dog-trot`, `dog-stand`, and `dog-walk` with the same budget for the other dog tasks. For MuJoCo v5, use `env=mujoco_v5`, the desired task name, and its corresponding budget. The replay-ratio parameter preserves the codebase convention of updates per interaction step. Results are written locally as `metrics.jsonl` and `config.json`.
+Use `dog-trot`, `dog-stand`, and `dog-walk` with the same budget for the other dog tasks. The replay-ratio parameter preserves the codebase convention of updates per interaction step. Results are written locally as `metrics.jsonl` and `config.json`.
 
 ## Acknowledgments and source versions
 
