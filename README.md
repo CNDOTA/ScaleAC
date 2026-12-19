@@ -1,55 +1,121 @@
+<div align="center">
+
 # ScaleAC: Scale Actor-Critic by Replay Ratio
 
-This repository contains the ScaleAC implementations for state-based and visual continuous control, including the SimbaV2 extension. Each implementation retains its original codebase and uses a separate Python environment.
+Yaodong Yang · Xingyu Fan · Hongyao Tang · Yi Ma · Guangyong Chen
 
-## Method overview
+</div>
 
-ScaleAC improves the sample efficiency of off-policy actor-critic learning by making repeated updates on limited experience more effective at high replay ratios.
+Code for the manuscript **ScaleAC: Scale Actor-Critic by Replay Ratio**.
 
-![Overview of ScaleAC for high-replay-ratio training](assets/scaleac_method.png)
+## 1. Overview
 
-ScaleAC combines three complementary components.
+Increasing the replay ratio, the number of gradient updates per environment interaction, is a promising way to improve sample efficiency in off-policy reinforcement learning. However, intensive reuse of experience can exacerbate neuron dormancy, destabilize value estimates, and lead to overfitting.
 
-- **Periodic soft reset.** Shrink & Perturb interpolates current network parameters with their stored initial values to mitigate neuron dormancy while retaining learned parameters.
-- **In-target random minimization.** The target Q-value is computed using the minimum over a randomly sampled subset of critics to mitigate overestimation.
+**ScaleAC** combines three complementary components for effective learning at high replay ratios.
+
+- **Periodic soft reset.** Shrink & Perturb interpolates current network parameters with their stored initial values, mitigating neuron dormancy while retaining part of the learned parameters.
+- **In-target random minimization.** The target Q-value uses the minimum over a randomly sampled subset of critics to mitigate overestimation.
 - **Data augmentation.** Random amplitude scaling for vector observations and random shifts for pixel observations diversify reused experience and mitigate overfitting.
 
-## Implementations
+<p align="center">
+  <img src="assets/scaleac_method.png" width="100%" alt="The ScaleAC framework">
+</p>
+<p align="center"><em>The ScaleAC framework for training with a high replay ratio N<sub>RR</sub>.</em></p>
 
-| Environment | Codebase | ScaleAC entry point |
-| --- | --- | --- |
-| MuJoCo (states) | [REDQ](https://github.com/watchernyu/REDQ) | `REDQ/experiments/train_reset_redq_sac.py` |
-| DMC (states) | [SR-SAC](https://github.com/proceduralia/high_replay_ratio_continuous_control) | `SR-SAC/train_parallel_scaleq.py` |
-| DMC (pixels) | [Adaptive Replay Ratio](https://github.com/Guozheng-Ma/Adaptive-Replay-Ratio) | `Adaptive-Replay-Ratio/train_scaleq.py` |
-| SimbaV2 extension | [SimbaV2](https://github.com/DAVIAN-Robotics/SimbaV2) | `SimbaV2/run_online.py`, agent=`scaleac_simbaV2` |
+## 2. Experimental settings
 
-Run the commands from the corresponding subdirectory. Use seeds 0–5 for six independent trials. Select the desired GPU with `CUDA_VISIBLE_DEVICES`.
+We evaluate ScaleAC on vector-based and pixel-based continuous control tasks and extend the method to the modern SimbaV2 architecture. The benchmark configurations are summarized below.
 
-## MuJoCo
+| Benchmark | Tasks | ScaleAC replay ratio $N_{RR}$ | Comparison budget |
+|---|---|---:|---:|
+| MuJoCo | Hopper-v5, Ant-v5, Walker2d-v5, Humanoid-v5 | 64 | 100k / 300k steps |
+| State-based DMC | Walker and dog series | 64 | 100k / 500k steps |
+| State-based DMC | Humanoid series | 256 | 500k steps |
+| Visual DMC | hopper-hop, quadruped-run, reacher-hard | 8 | 500k frames |
+| SimbaV2 extension | dog-run, dog-trot, dog-stand, dog-walk | 4 | 500k steps |
 
-Create a Python 3.10 environment and install the MuJoCo v5 dependencies.
+The reported benchmark curves use six independent seeds. The manuscript also examines matched-replay-ratio comparisons, replay-ratio scaling, component ablations, reset mechanisms, and hyperparameter sensitivity.
+
+## 3. Repository structure
+
+```text
+REDQ/                   ScaleAC for MuJoCo (PyTorch)
+SR-SAC/                 ScaleAC for state-based DMC (JAX)
+Adaptive-Replay-Ratio/  ScaleAC for visual DMC (PyTorch)
+SimbaV2/                ScaleAC extension to SimbaV2 (JAX)
+assets/                 Method schematic
+```
+
+Main ScaleAC files
+
+| Implementation | Training entry point | Agent | Configuration |
+|---|---|---|---|
+| MuJoCo | [train_reset_redq_sac.py](REDQ/experiments/train_reset_redq_sac.py) | [reset_redq_sac.py](REDQ/redq/algos/reset_redq_sac.py) | Command-line arguments |
+| State-based DMC | [train_parallel_scaleq.py](SR-SAC/train_parallel_scaleq.py) | [scale_sac_learner.py](SR-SAC/jaxrl/agents/sac/scale_sac_learner.py) | [scale_sac_default.py](SR-SAC/configs/scale_sac_default.py) |
+| Visual DMC | [train_scaleq.py](Adaptive-Replay-Ratio/train_scaleq.py) | [scaleq.py](Adaptive-Replay-Ratio/scaleq.py) | [scaleq_config.yaml](Adaptive-Replay-Ratio/cfgs/scaleq_config.yaml) |
+| SimbaV2 | [run_online.py](SimbaV2/run_online.py) | [simbaV2_agent.py](SimbaV2/scale_rl/agents/simbaV2/simbaV2_agent.py) | [scaleac_simbaV2.yaml](SimbaV2/configs/agent/scaleac_simbaV2.yaml) |
+
+## 4. Installation
+
+Create a separate Python environment for each implementation. The original codebase documentation is also provided in each subdirectory. Install the appropriate PyTorch or JAX build for your accelerator.
+
+### 4.1 MuJoCo (Python 3.10)
 
 ```bash
 cd REDQ
 pip install -r requirements.txt
 pip install -e .
-python experiments/train_reset_redq_sac.py \
-  --env Ant-v5 --epochs 300 --seed 0 --utd_ratio 64 \
-  --num_Q 10 --min_Q 2 --ras 1 --ras_a 0.8 --ras_b 1.2 \
-  --reset_interval 2000 --reset_alpha 0.8 --gpu_id 0
 ```
 
-The recorded training runs use 125 epochs for Hopper-v5 and 300 for Ant-v5, Walker2d-v5, and Humanoid-v5, with 1,000 environment steps per epoch. Hopper comparisons can use the first 100k interactions. RR32 is used for matched-RR experiments; change `--utd_ratio` for replay-ratio scaling. The critic reset interval is in environment steps, and the actor update interval is 20 critic updates. `--ras 0` disables amplitude scaling. The results are written to `results/` as `progress.txt` and `config.json`.
+### 4.2 State-based DMC (Python 3.10)
 
-## State-based DeepMind Control Suite
-
-Use a separate Python 3.10 environment. The original implementation requires the legacy Gym API. Install Gym before the remaining dependencies using the compatible installer versions below.
+The SR-SAC codebase uses the legacy Gym API.
 
 ```bash
 cd SR-SAC
 pip install 'pip==22' 'setuptools==65.5.0' 'wheel==0.38.4'
 pip install gym==0.20.0
 pip install -r requirements.txt
+```
+
+### 4.3 Visual DMC (Python 3.10)
+
+```bash
+cd Adaptive-Replay-Ratio
+pip install -r requirements.txt
+```
+
+### 4.4 SimbaV2 (Python 3.9)
+
+```bash
+cd SimbaV2
+pip install -r deps/requirements.txt
+pip install -e .
+```
+
+For GPU training, install the matching CUDA-enabled JAX 0.4.25 wheel using the instructions in the [original SimbaV2 repository](https://github.com/DAVIAN-Robotics/SimbaV2).
+
+## 5. Running
+
+Run the following commands from the repository root using the corresponding environment. Use seeds 0–5 for six independent trials. Set `CUDA_VISIBLE_DEVICES` to select a GPU.
+
+### 5.1 MuJoCo
+
+```bash
+cd REDQ
+python experiments/train_reset_redq_sac.py \
+  --env Ant-v5 --epochs 300 --seed 0 --utd_ratio 64 \
+  --num_Q 10 --min_Q 2 --ras 1 --ras_a 0.8 --ras_b 1.2 \
+  --reset_interval 2000 --reset_alpha 0.8 --gpu_id 0
+```
+
+The recorded runs use 125 epochs for Hopper-v5 and 300 for the other three tasks, with 1,000 environment steps per epoch. The Hopper comparison uses the first 100k steps. Vary `--utd_ratio` to study replay-ratio scaling. Logs are written to `results/` as `progress.txt` and `config.json`.
+
+### 5.2 State-based DMC
+
+```bash
+cd SR-SAC
 python train_parallel_scaleq.py \
   --env_name=dog-run --seed=0 --num_seeds=6 \
   --max_steps=500000 --updates_per_step=64 --save_dir=results/dog-run_rr64 \
@@ -58,29 +124,22 @@ python train_parallel_scaleq.py \
   --ras_a=0.8 --ras_b=1.2 --start_from_scratch=true
 ```
 
-The benchmark uses RR64 for the walker and dog tasks and RR256 for the humanoid tasks. Each process trains six seeds in parallel. The implementation updates the actor after each critic update and records evaluation returns in per-seed text files. The provided requirements use the CUDA 12 JAX stack used by the local experiment codebase. Install a JAX build appropriate for the target accelerator.
+Use `--updates_per_step=256` for the humanoid tasks. Each process trains six seeds in parallel. Evaluation returns are saved as per-seed text files. The walker comparison uses the first 100k environment steps.
 
-## Visual DeepMind Control Suite
-
-Create a separate Python 3.10 environment.
+### 5.3 Visual DMC
 
 ```bash
 cd Adaptive-Replay-Ratio
-pip install -r requirements.txt
 python train_scaleq.py task=hopper_hop seed=0 replay_ratio=8 \
   num_train_frames=501000 hydra.job.chdir=true
 ```
 
-Use the same command for `quadruped_run` and `reacher_hard`. The 501k training limit permits evaluation at 500k frames. The agent uses the original random-shift augmentation, ten critics with randomized target minimization, and soft resets of the encoder, actor and critic. Evaluation curves are saved as `eval.csv` under the Hydra output directory.
+Use `quadruped_run` or `reacher_hard` for the remaining tasks. The 501k training limit permits evaluation at 500k frames. Evaluation curves are saved as `eval.csv` in the Hydra output directory.
 
-## SimbaV2 extension
-
-Use a separate Python 3.9 environment, with the original JAX/Flax stack specified in `deps/requirements.txt`.
+### 5.4 SimbaV2 extension
 
 ```bash
 cd SimbaV2
-pip install -r deps/requirements.txt
-pip install -e .
 export MUJOCO_GL=egl
 export XLA_PYTHON_CLIENT_PREALLOCATE=false
 python run_online.py \
@@ -95,17 +154,43 @@ python run_online.py \
   --overrides exp_name=dog-run_rr4
 ```
 
-Install the matching CUDA-enabled JAX 0.4.25 wheel when using a GPU, as described in the original SimbaV2 documentation. The full ScaleAC configuration activates the ten-critic ensemble, random minimization over two critics, the scaler-only soft reset of actor and critic, and amplitude scaling. The actor aggregates the critic ensemble by its mean when randomized target minimization is enabled. The default SimbaV2 configuration remains available as `agent=simbaV2`.
+Use `dog-trot`, `dog-stand`, or `dog-walk` for the other tasks. The full ScaleAC configuration uses a ten-critic ensemble, randomized target minimization, scaler-only soft resets of the actor and critic, and random amplitude scaling. The actor uses the mean critic estimate. The original SimbaV2 agent is available as `agent=simbaV2`. Results are written locally as `metrics.jsonl` and `config.json`.
 
-Use `dog-trot`, `dog-stand`, and `dog-walk` with the same budget for the other dog tasks. The replay-ratio parameter preserves the codebase convention of updates per interaction step. Results are written locally as `metrics.jsonl` and `config.json`.
+## 6. Hyperparameters
 
-## Acknowledgments and source versions
+The component-specific hyperparameters are shared across the benchmark configurations.
 
-The four implementations build on the following upstream repositories. Original author attributions and available license files are included in each subdirectory.
+| Hyperparameter | Symbol | Value |
+|---|---|---|
+| Critic ensemble size | $N$ | 10 |
+| Random subset size | $M$ | 2 |
+| Soft reset interval | $T_R$ | 2,000 interaction steps |
+| Shrink & Perturb interpolation | $\alpha$ | 0.8 |
+| Random amplitude scaling range | $[z_a,z_b]$ | [0.8, 1.2] |
+| Replay ratio | $N_{RR}$ | See Section 2 |
 
-- REDQ: [7b5d1bf](https://github.com/watchernyu/REDQ/tree/7b5d1bff39291a57325a2836bd397a55728960bb).
-- SR-SAC: [7fb0f04](https://github.com/proceduralia/high_replay_ratio_continuous_control/tree/7fb0f04).
-- Adaptive Replay Ratio: [dae0d09](https://github.com/Guozheng-Ma/Adaptive-Replay-Ratio/tree/dae0d09).
-- SimbaV2: [86899c2](https://github.com/DAVIAN-Robotics/SimbaV2/tree/86899c2).
+For MuJoCo, the actor is updated every 20 critic updates and the critic is softly reset. For state-based DMC, the actor is updated after each critic update and both networks are softly reset. The visual implementation additionally resets the encoder and uses random-shift augmentation. With SimbaV2, the reset interpolates the learnable scale parameters while preserving the unit-norm weight directions.
 
-The per-codebase README files preserve the upstream documentation and citations.
+## 7. Citation
+
+If you find this code useful, please cite our manuscript.
+
+```bibtex
+@misc{yang2026scaleac,
+  title  = {ScaleAC: Scale Actor-Critic by Replay Ratio},
+  author = {Yang, Yaodong and Fan, Xingyu and Tang, Hongyao and Ma, Yi and Chen, Guangyong},
+  year   = {2026},
+  note   = {Manuscript}
+}
+```
+
+## 8. Acknowledgments
+
+We thank the authors of the following codebases for releasing their implementations.
+
+- [REDQ](https://github.com/watchernyu/REDQ), upstream revision [7b5d1bf](https://github.com/watchernyu/REDQ/tree/7b5d1bff39291a57325a2836bd397a55728960bb).
+- [SR-SAC](https://github.com/proceduralia/high_replay_ratio_continuous_control), upstream revision [7fb0f04](https://github.com/proceduralia/high_replay_ratio_continuous_control/tree/7fb0f04).
+- [Adaptive Replay Ratio](https://github.com/Guozheng-Ma/Adaptive-Replay-Ratio), upstream revision [dae0d09](https://github.com/Guozheng-Ma/Adaptive-Replay-Ratio/tree/dae0d09).
+- [SimbaV2](https://github.com/DAVIAN-Robotics/SimbaV2), upstream revision [86899c2](https://github.com/DAVIAN-Robotics/SimbaV2/tree/86899c2).
+
+Upstream documentation, author attributions, and available license files are included in the respective subdirectories.
