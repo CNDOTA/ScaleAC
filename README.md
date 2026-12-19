@@ -2,8 +2,6 @@
 
 # ScaleAC: Scale Actor-Critic by Replay Ratio
 
-Yaodong Yang · Xingyu Fan · Hongyao Tang · Yi Ma · Guangyong Chen
-
 </div>
 
 Code for the manuscript **ScaleAC: Scale Actor-Critic by Replay Ratio**.
@@ -171,20 +169,7 @@ The component-specific hyperparameters are shared across the benchmark configura
 
 For MuJoCo, the actor is updated every 20 critic updates and the critic is softly reset. For state-based DMC, the actor is updated after each critic update and both networks are softly reset. The visual implementation additionally resets the encoder and uses random-shift augmentation. With SimbaV2, the reset interpolates the learnable scale parameters while preserving the unit-norm weight directions.
 
-## 7. Citation
-
-If you find this code useful, please cite our manuscript.
-
-```bibtex
-@misc{yang2026scaleac,
-  title  = {ScaleAC: Scale Actor-Critic by Replay Ratio},
-  author = {Yang, Yaodong and Fan, Xingyu and Tang, Hongyao and Ma, Yi and Chen, Guangyong},
-  year   = {2026},
-  note   = {Manuscript}
-}
-```
-
-## 8. Acknowledgments
+## 7. Acknowledgments
 
 We thank the authors of the following codebases for releasing their implementations.
 
